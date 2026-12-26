@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Program TV</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#10182b">
+<style>
+:root{--tlo:#10182b;--pole:#1a2540;--linia:#2c3a5c;--tekst:#eef2fb;--slaby:#a6b3cf;--akc:#ffc247;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--tlo);color:var(--tekst);font:17px/1.4 "Segoe UI",Roboto,system-ui,sans-serif}
+.w{max-width:1180px;margin:0 auto;padding:0 16px}
+header{position:sticky;top:0;background:var(--tlo);border-bottom:1px solid var(--linia);z-index:5;padding:12px 0 10px}
+.g{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+h1{font-size:24px;margin:0}
+.aut{color:var(--slaby);font-size:13px}
+#zegar{margin-left:auto;font-size:24px;font-weight:600;font-variant-numeric:tabular-nums}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;background:var(--pole);border:1px solid var(--linia);border-radius:8px;padding:8px 14px;min-height:42px}
+button:hover{border-color:var(--slaby)}
+:focus-visible{outline:2px solid var(--akc);outline-offset:2px}
+button.on{background:var(--akc);border-color:var(--akc);color:#1b1503;font-weight:600}
+.r{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
+input,select{background:var(--pole);border:1px solid var(--linia);border-radius:8px;padding:8px 12px;min-height:42px}
+#szuk{flex:1;min-width:0;max-width:520px}
+#uwaga{background:#4a2f12;border-radius:8px;padding:10px 14px;margin-top:14px}
+[hidden]{display:none!important}
+main.w{padding-top:14px;padding-bottom:50px}
+.k{display:grid;grid-template-columns:170px minmax(0,1.25fr) minmax(0,1fr);gap:18px;padding:12px 4px;border-bottom:1px solid var(--linia)}
+.nk{background:none;border:0;padding:0;min-height:0;text-align:left;font-weight:700;align-self:start;color:var(--tekst)}
+.nk:hover{color:var(--akc);text-decoration:underline}
+.t{font-variant-numeric:tabular-nums;color:var(--slaby);margin-right:9px;white-space:nowrap}
+.ty{font-weight:600;overflow-wrap:anywhere}
+.pot{color:var(--slaby)}.pot div+div{margin-top:3px}.pot .ty{font-weight:400;color:var(--tekst)}
+.pas{height:5px;background:var(--linia);border-radius:3px;margin-top:8px;max-width:360px;overflow:hidden}
+.pas i{display:block;height:100%;background:var(--akc)}
+.zo{color:var(--slaby);font-size:14px}
+.a{display:grid;grid-template-columns:120px 1fr;gap:12px;padding:9px 4px;border-bottom:1px solid var(--linia)}
+.a.by{opacity:.5}.a.te{background:var(--pole);border-radius:8px}
+.a .t{margin:0}
+.s{grid-template-columns:215px 150px 1fr}
+.u{display:flex;gap:10px;align-items:center;padding:6px 4px;border-bottom:1px solid var(--linia)}
+.u label{flex:1;display:flex;gap:12px;align-items:center;cursor:pointer;min-height:42px;flex-wrap:wrap}
+.u input{width:22px;height:22px;min-height:0;accent-color:var(--akc)}
+.u button{min-width:46px;padding:6px 10px}
+.pu{color:var(--slaby);padding:24px 4px}
+footer{color:var(--slaby);font-size:13px;padding:0 0 30px}
+@media(max-width:700px){
+ body{font-size:16px}h1,#zegar{font-size:20px}.aut{order:3;width:100%}
+ header{position:static}
+ .r{flex-wrap:nowrap;overflow-x:auto;padding-bottom:3px}.r>*{flex:none}#szuk{flex:1}
+ .k{grid-template-columns:1fr;gap:4px}.s{grid-template-columns:1fr;gap:1px}.a:not(.s){grid-template-columns:104px 1fr}
+}
+</style>
+</head>
+<body>
+<header><div class="w">
+ <div class="g"><h1>Program TV</h1><span class="aut">autor Adam Bryks 2026 · v1.00</span><span id="zegar"></span></div>
+ <nav class="r" id="karty"></nav>
+ <div class="r" id="dni"></div>
+ <div class="r" id="pasek"></div>
+</div></header>
+<main class="w"><div id="uwaga" hidden></div><div id="tresc"><p class="pu">Wczytuję program…</p></div></main>
+<footer class="w" id="stopka"></footer>
+<script>
+"use strict";
+const $=i=>document.getElementById(i), D=864e5, M=6e4;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const hm=m=>new Date(m*M).toLocaleTimeString("pl-PL",{hour:"2-digit",minute:"2-digit"});
+const KARTY=[["leci","Co leci"],["kanal","Jeden kanał"],["szukaj","Szukaj"],["kanaly","Kanały"]];
+const GODZ=["teraz","06:00","12:00","16:00","18:00","20:15","22:15","00:00"];
+let dane=null, karta="leci", dzien=0, godz="teraz", kanal="", fraza="";
+let ust={kol:[],wyl:[]};
+try{const u=JSON.parse(localStorage.getItem("program-tv")||"null");if(u&&Array.isArray(u.kol)&&Array.isArray(u.wyl))ust=u}catch(e){}
+const zapisz=()=>{try{localStorage.setItem("program-tv",JSON.stringify(ust))}catch(e){}};
+const teraz=()=>Date.now()/M;
+
+// dzien telewizyjny zaczyna sie o 5:00 rano
+function data(d,g="05:00"){
+  const n=new Date(Date.now()-5*36e5),[h,m]=g.split(":").map(Number);
+  return new Date(n.getFullYear(),n.getMonth(),n.getDate()+d+(h<5?1:0),h,m).getTime()/M;
+}
+const nazwaDnia=d=>d==0?"Dziś":d==1?"Jutro":new Date(data(d)*M).toLocaleDateString("pl-PL",{weekday:"short",day:"numeric",month:"numeric"});
+function wszystkie(){
+  const m=new Map(dane.kanaly.map(k=>[k.n,k])),w=[];
+  for(const n of ust.kol)if(m.has(n)){w.push(m.get(n));m.delete(n)}
+  return w.concat([...m.values()]);
+}
+const wlaczone=()=>wszystkie().filter(k=>!ust.wyl.includes(k.n));
+const guz=(akt,atr,txt)=>`<button ${atr} class="${akt?"on":""}" aria-pressed="${akt}">${txt}</button>`;
+
+function gora(){
+  $("karty").innerHTML=KARTY.map(([i,t])=>guz(karta==i,`data-karta="${i}"`,t)).join("");
+  let d="",p="";
+  if(karta=="leci"||karta=="kanal")
+    for(let i=0;i<7;i++)d+=guz(!(karta=="leci"&&godz=="teraz"&&i)&&dzien==i,`data-dzien="${i}"`,nazwaDnia(i));
+  if(karta=="leci")
+    p=GODZ.map(g=>guz(godz==g,`data-godz="${g}"`,g=="teraz"?"Teraz":g)).join("")
+     +`<input type="time" id="inna" aria-label="Inna godzina" title="Inna godzina" value="${godz=="teraz"?"":godz}">`;
+  if(karta=="kanal")
+    p=`<select id="wybor" aria-label="Kanał">${wlaczone().map(k=>`<option ${k.n==kanal?"selected":""}>${esc(k.n)}</option>`).join("")}</select>`;
+  if(karta=="szukaj")
+    p=`<input type="search" id="szuk" placeholder="Tytuł, np. Tatort" aria-label="Szukaj tytułu" value="${esc(fraza)}">`;
+  $("dni").innerHTML=d;$("dni").hidden=!d;$("pasek").innerHTML=p;$("pasek").hidden=!p;
+}
+function tresc(){
+  if(!dane)return;
+  const t=teraz();let h="";
+  if(karta=="leci"){
+    const c=godz=="teraz"?t:data(dzien,godz);
+    for(const k of wlaczone()){
+      const i=k.p.findIndex(p=>p[1]>c),p=k.p[i],leci=p&&p[0]<=c;
+      const po=i<0?[]:k.p.slice(leci?i+1:i,(leci?i+1:i)+2);
+      h+=`<div class="k"><button class="nk" data-kanal="${esc(k.n)}">${esc(k.n)}</button><div>`;
+      if(leci){
+        h+=`<span class="t">${hm(p[0])}–${hm(p[1])}</span><span class="ty">${esc(p[2])}</span>`;
+        if(p[0]<=t&&p[1]>t)h+=` <span class="zo">jeszcze ${Math.ceil(p[1]-t)} min</span><div class="pas"><i style="width:${((t-p[0])/(p[1]-p[0])*100).toFixed(1)}%"></i></div>`;
+      }else h+=`<span class="zo">brak danych o tej godzinie</span>`;
+      h+=`</div><div class="pot">${po.map(q=>`<div><span class="t">${hm(q[0])}</span><span class="ty">${esc(q[2])}</span></div>`).join("")}</div></div>`;
+    }
+    h=h||`<p class="pu">Wszystkie kanały są wyłączone. Włącz je w karcie „Kanały”.</p>`;
+  }else if(karta=="kanal"){
+    const a=data(dzien),b=data(dzien+1),k=wlaczone().find(k=>k.n==kanal);
+    for(const p of k?k.p:[])if(p[1]>a&&p[0]<b)
+      h+=`<div class="a ${p[1]<=t?"by":p[0]<=t?"te":""}"><span class="t">${hm(p[0])}–${hm(p[1])}</span><span class="ty">${esc(p[2])}</span></div>`;
+    h=h||`<p class="pu">Dla tego kanału nie ma programu na ten dzień.</p>`;
+  }else if(karta=="szukaj"){
+    const f=fraza.trim().toLowerCase(),w=[];
+    if(f.length>1)for(const k of wlaczone())for(const p of k.p)if(p[1]>t&&p[2].toLowerCase().includes(f))w.push([p,k.n]);
+    w.sort((x,y)=>x[0][0]-y[0][0]);
+    h=w.slice(0,200).map(([p,n])=>`<div class="a s ${p[0]<=t?"te":""}"><span class="t">${new Date(p[0]*M).toLocaleDateString("pl-PL",{weekday:"short",day:"numeric",month:"numeric"})}, ${hm(p[0])}–${hm(p[1])}</span><button class="nk" data-kanal="${esc(n)}">${esc(n)}</button><span class="ty">${esc(p[2])}</span></div>`).join("");
+    if(w.length>200)h+=`<p class="pu">Pokazuję pierwsze 200 z ${w.length}. Wpisz dokładniejszy tytuł.</p>`;
+    h=h||`<p class="pu">${f.length>1?"Nic takiego nie leci w najbliższych dniach.":"Wpisz co najmniej 2 litery tytułu. Szukam na wszystkich włączonych kanałach, na tydzień naprzód."}</p>`;
+  }else{
+    const w=wszystkie();
+    h=`<div class="r" style="margin:0 0 10px"><button data-ust="wl">Włącz wszystkie</button><button data-ust="wyl">Wyłącz wszystkie</button></div>`
+     +w.map((k,i)=>`<div class="u"><label><input type="checkbox" data-wl="${esc(k.n)}" ${ust.wyl.includes(k.n)?"":"checked"}><b>${esc(k.n)}</b><span class="zo">${esc(k.g)}${k.p.length?"":" · brak programu"}</span></label>
+      <button data-ruch="top" data-i="${i}" ${i?"":"disabled"} title="Na samą górę" aria-label="${esc(k.n)} na samą górę">⤒</button><button data-ruch="-1" data-i="${i}" ${i?"":"disabled"} title="Wyżej" aria-label="${esc(k.n)} wyżej">↑</button><button data-ruch="1" data-i="${i}" ${i<w.length-1?"":"disabled"} title="Niżej" aria-label="${esc(k.n)} niżej">↓</button></div>`).join("");
+  }
+  $("tresc").innerHTML=h;
+}
+function rysuj(){
+  if(!dane)return;
+  const w=wlaczone();if(!w.some(k=>k.n==kanal))kanal=w[0]?w[0].n:"";
+  gora();tresc();
+}
+document.addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b||!dane)return;const d=b.dataset;
+  if(d.karta)karta=d.karta;
+  else if(d.dzien){dzien=+d.dzien;if(karta=="leci"&&godz=="teraz"&&dzien)godz="20:15"}
+  else if(d.godz){godz=d.godz;if(godz=="teraz")dzien=0}
+  else if(d.kanal){kanal=d.kanal;karta="kanal";if(godz=="teraz")dzien=0;scrollTo(0,0)}
+  else if(d.ust){ust.wyl=d.ust=="wl"?[]:dane.kanaly.map(k=>k.n);zapisz()}
+  else if(d.ruch){
+    const n=wszystkie().map(k=>k.n),i=+d.i,[x]=n.splice(i,1);
+    n.splice(d.ruch=="top"?0:i+ +d.ruch,0,x);ust.kol=n;zapisz();
+  }else return;
+  rysuj();
+  if(d.karta=="szukaj")$("szuk").focus();
+});
+document.addEventListener("change",e=>{
+  const x=e.target;
+  if(x.id=="wybor"){kanal=x.value;tresc()}
+  else if(x.id=="inna"&&x.value){godz=x.value;gora();tresc()}
+  else if(x.dataset.wl){ust.wyl=ust.wyl.filter(n=>n!=x.dataset.wl);if(!x.checked)ust.wyl.push(x.dataset.wl);zapisz()}
+});
+document.addEventListener("input",e=>{if(e.target.id=="szuk"){fraza=e.target.value;tresc()}});
+
+async function wez(u){
+  try{const r=await fetch(u,{cache:"no-cache"});if(!r.ok)return null;const j=await r.json();return Array.isArray(j.kanaly)?j:null}catch(e){return null}
+}
+async function wczytaj(){
+  const u=["program.json"],m=location.hostname.match(/^(.+)\.github\.io$/),repo=location.pathname.split("/")[1];
+  if(m&&repo)u.push(`https://raw.githubusercontent.com/${m[1]}/${repo}/HEAD/program.json`);
+  const w=(await Promise.all(u.map(wez))).filter(Boolean).sort((a,b)=>b.zapis-a.zapis);
+  if(!w.length){
+    if(!dane)$("tresc").innerHTML=`<p class="pu">Nie ma jeszcze pliku z programem. Zajrzyj na GitHub do zakładki „Actions”: gdy przy „Program TV” jest zielony znaczek, odśwież stronę za 2-3 minuty.</p>`;
+    return;
+  }
+  if(dane&&dane.zapis==w[0].zapis)return;
+  dane=w[0];
+  const st=(teraz()-dane.zapis)/60;
+  $("uwaga").hidden=st<48;
+  $("uwaga").textContent=`Program nie był odświeżany od ${Math.round(st/24)} dni. Sprawdź na GitHubie zakładkę „Actions”.`;
+  $("stopka").textContent="Program pobrany: "+new Date(dane.zapis*M).toLocaleString("pl-PL",{dateStyle:"medium",timeStyle:"short"})+" · dane: epgshare01, Open-EPG · godziny mogą się zmienić";
+  rysuj();
+}
+let min="";
+function tik(){
+  const s=new Date().toLocaleTimeString("pl-PL",{hour:"2-digit",minute:"2-digit"});
+  if(s!=min){min=s;$("zegar").textContent=s;if(karta!="kanaly")tresc()}
+}
+tik();setInterval(tik,1000);wczytaj();setInterval(wczytaj,36e5);
+</script>
+</body>
+</html>
