@@ -62,12 +62,21 @@ h2{font-size:15px;color:var(--akc);margin:20px 4px 4px;font-weight:600}
 .u[draggable]{cursor:grab}.u.cel{box-shadow:inset 0 3px var(--akc)}.u.ci{opacity:.4}
 .uch{color:var(--slaby);font-size:20px;user-select:none}
 .fr{display:inline-flex;align-items:center;gap:8px}
+/* karta kanalu: kolor zalezy od grupy */
+.k{--c:#5b7bb5;grid-template-columns:200px minmax(0,1.25fr) minmax(0,1fr);gap:0;padding:0;border:0;margin-bottom:12px;background:var(--pole);border-radius:10px;overflow:hidden}
+.k>div{padding:12px 16px}
+.k>.nw{background:color-mix(in srgb,var(--c) 42%,var(--tlo));border-left:6px solid var(--c);padding-left:10px;align-items:center}
+.k .nk{align-self:center;color:#fff}.k .nk:hover{color:#fff}
+.k .nw .g1:not(.on){color:#dfe6f5}
+.k .pas{background:#33436a}
+.kr{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--c)}
+@media(max-width:700px){.k{grid-template-columns:1fr;margin-bottom:16px}.k>.nw{padding:7px 10px;font-size:18px}.k>div{padding:10px 14px}.k>.pot{padding-top:0}}
 @media(max-width:700px){.uch{display:none}.g1{min-width:36px;min-height:32px}}
 </style>
 </head>
 <body>
 <header><div class="w">
- <div class="g"><h1>Program TV</h1><span class="aut">autor Adam Bryks 2026 · v1.01</span><span id="zegar"></span></div>
+ <div class="g"><h1>Program TV</h1><span class="aut">autor Adam Bryks 2026 · v1.02</span><span id="zegar"></span></div>
  <nav class="r" id="karty"></nav>
  <div class="r" id="dni"></div>
  <div class="r" id="pasek"></div>
@@ -81,6 +90,8 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const hm=m=>new Date(m*M).toLocaleTimeString("pl-PL",{hour:"2-digit",minute:"2-digit"});
 const KARTY=[["leci","Co leci"],["kanal","Jeden kanał"],["szukaj","Szukaj"],["aud","★ Audycje"],["kanaly","Kanały"]];
 const GODZ=["teraz","06:00","12:00","16:00","18:00","20:15","22:15","00:00"];
+const KOL={"Publiczne":"#3f7fe0","RTL":"#d9483b","ProSieben/SAT.1":"#8a5be0","Regionalne":"#2f9e62","Filmy i dokumenty":"#c9851f","Wiadomości":"#1f9fb5","Sport":"#7d9a1e","Dla dzieci":"#d6519a"};
+const kol=k=>`style="--c:${KOL[k.g]||"#5b7bb5"}"`;
 const BEZ=["tagesschau24"]; // kanaly, ktorych juz nie ma
 let dane=null, karta="leci", dzien=0, godz="teraz", kanal="", fraza="";
 let ust={kol:[],wyl:[],gw:[],aud:[],tylko:false};
@@ -135,7 +146,7 @@ function tresc(){
     for(const k of wlaczone().filter(k=>!ust.tylko||!ust.gw.length||jestGw(k))){
       const i=k.p.findIndex(p=>p[1]>c),p=k.p[i],leci=p&&p[0]<=c;
       const po=i<0?[]:k.p.slice(leci?i+1:i,(leci?i+1:i)+2);
-      h+=`<div class="k"><div class="nw">${gwK(k.n)}<button class="nk" data-kanal="${esc(k.n)}">${esc(k.n)}</button></div><div>`;
+      h+=`<div class="k" ${kol(k)}><div class="nw">${gwK(k.n)}<button class="nk" data-kanal="${esc(k.n)}">${esc(k.n)}</button></div><div>`;
       if(leci){
         h+=`<span class="t">${hm(p[0])}–${hm(p[1])}</span><span class="ty">${esc(p[2])}</span>${gwA(p[2])}`;
         if(p[0]<=t&&p[1]>t)h+=` <span class="zo">jeszcze ${Math.ceil(p[1]-t)} min</span><div class="pas"><i style="width:${((t-p[0])/(p[1]-p[0])*100).toFixed(1)}%"></i></div>`;
@@ -164,7 +175,7 @@ function tresc(){
     h=`<p class="zo" style="margin:0 4px 10px">Kliknij ☆, a kanał przejdzie na górę. Kolejność zmienisz, przeciągając wiersz myszką, albo strzałkami.</p><div class="r" style="margin:0"><button data-ust="wl">Włącz wszystkie</button><button data-ust="wyl">Wyłącz wszystkie</button></div>`
      +w.map((k,i)=>{const g=i<ile,od=g?0:ile,dok=g?ile-1:w.length-1;
       return (i==0&&ile?"<h2>Moje ulubione</h2>":i==ile&&ile?"<h2>Pozostałe</h2>":"")
-      +`<div class="u" draggable="true" data-w="${esc(k.n)}"><span class="uch" aria-hidden="true">⠿</span>${gwK(k.n)}<label><input type="checkbox" data-wl="${esc(k.n)}" ${ust.wyl.includes(k.n)?"":"checked"}><b>${esc(k.n)}</b><span class="zo">${esc(k.g)}${k.p.length?"":" · brak programu"}</span></label>
+      +`<div class="u" draggable="true" data-w="${esc(k.n)}"><span class="uch" aria-hidden="true">⠿</span>${gwK(k.n)}<label><input type="checkbox" data-wl="${esc(k.n)}" ${ust.wyl.includes(k.n)?"":"checked"}><b>${esc(k.n)}</b><span class="kr" ${kol(k)}></span><span class="zo">${esc(k.g)}${k.p.length?"":" · brak programu"}</span></label>
       <button data-ruch="-1" data-i="${i}" ${i>od?"":"disabled"} title="Wyżej" aria-label="${esc(k.n)} wyżej">↑</button><button data-ruch="1" data-i="${i}" ${i<dok?"":"disabled"} title="Niżej" aria-label="${esc(k.n)} niżej">↓</button></div>`}).join("");
   }
   $("tresc").innerHTML=h;
