@@ -5,8 +5,10 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 
 ZRODLA = [
-    ("epgshare01", "https://epgshare01.online/epgshare01/epg_ripper_DE1.xml.gz"),
-    ("open-epg", "https://www.open-epg.com/files/germany.xml.gz"),
+    ("DE", "epgshare01", "https://epgshare01.online/epgshare01/epg_ripper_DE1.xml.gz"),
+    ("DE", "open-epg", "https://www.open-epg.com/files/germany.xml.gz"),
+    ("PL", "epgshare01", "https://epgshare01.online/epgshare01/epg_ripper_PL1.xml.gz"),
+    ("PL", "open-epg", "https://www.open-epg.com/files/poland.xml.gz"),
 ]
 
 # nazwa na stronie | grupa | nazwy, pod jakimi kanal wystepuje w zrodlach
@@ -58,12 +60,38 @@ KANALY = [
     ("nick", "Dla dzieci", ["nick", "Nickelodeon"]),
     ("TOGGO plus", "Dla dzieci", ["TOGGO plus"]),
 ]
+KANALY_PL = [
+    ("TVP HD", "TVP", ["TVP HD"]),
+    ("TVP 1", "TVP", ["TVP 1 HD", "TVP 1"]),
+    ("TVP 2", "TVP", ["TVP 2 HD", "TVP 2"]),
+    ("TVP 3 Warszawa", "TVP", ["TVP 3 Warszawa", "TVP 3"]),
+    ("TVP Info", "TVP", ["TVP Info HD", "TVP Info"]),
+    ("TV4", "Polsat", ["TV 4 HD", "TV 4"]),
+    ("TV6", "Polsat", ["TV 6 HD", "TV 6"]),
+    ("TVS", "Inne polskie", ["TVS HD", "TVS"]),
+    ("TV Puls", "Inne polskie", ["TV Puls HD", "TV Puls"]),
+    ("Polsat", "Polsat", ["Polsat HD", "Polsat"]),
+    ("Polsat 2", "Polsat", ["Polsat 2 HD", "Polsat 2"]),
+    ("Polsat News 2", "Polsat", ["Polsat News 2 HD", "Polsat News 2"]),
+    ("Polsat Sport 1", "Polsat", ["Polsat Sport 1"]),
+    ("Polsat Sport 2", "Polsat", ["Polsat Sport 2"]),
+    ("Nickelodeon", "Inne polskie", ["Nickelodeon"]),
+    ("AXN", "Inne polskie", ["AXN HD", "AXN"]),
+    ("AXN Spin", "Inne polskie", ["AXN Spin HD", "AXN Spin"]),
+    ("TVN", "TVN", ["TVN HD", "TVN"]),
+    ("TVN 7", "TVN", ["TVN 7 HD", "TVN 7"]),
+    ("TVN Fabuła", "TVN", ["TVN Fabuła HD", "TVN Fabuła"]),
+    ("TVN24 BiS", "TVN", ["TVN24 BiS HD", "TVN24 BiS"]),
+    ("TVN Style", "TVN", ["TVN Style HD", "TVN Style"]),
+    ("TVN Turbo", "TVN", ["TVN Turbo HD", "TVN Turbo"]),
+]
+WSZYSTKIE = [("DE", *k) for k in KANALY] + [("PL", *k) for k in KANALY_PL]
 DNI_NAPRZOD = 7
 PLIK = "program.json"
 
 
 def klucz(s):
-    s = re.sub(r"\.de$", "", s.strip(), flags=re.I).lower()
+    s = re.sub(r"\.(de|pl)$", "", s.strip(), flags=re.I).lower().replace("ł", "l")
     return re.sub(r"[^a-z0-9]", "", s)
 
 
@@ -94,9 +122,9 @@ def pobierz(url):
     return None
 
 
-def czytaj(dane, od, do):
+def czytaj(dane, kraj, od, do):
     """-> {klucz kanalu: [[start, koniec, tytul], ...]}"""
-    szukane = {klucz(n) for _, _, nn in KANALY for n in nn}
+    szukane = {klucz(n) for kr, _, _, nn in WSZYSTKIE if kr == kraj for n in nn}
     nazwy, wynik = {}, {}
     for _, el in ET.iterparse(io.BytesIO(dane)):
         if el.tag == "channel":
@@ -144,37 +172,50 @@ def pokrycie(lista, od, do):
 def main():
     teraz = int(time.time() // 60)
     od, do = teraz - 24 * 60, teraz + DNI_NAPRZOD * 24 * 60
+    try:
+        with open(PLIK, encoding="utf-8") as f:
+            stare = {k["n"]: k["p"] for k in json.load(f)["kanaly"]}
+    except Exception:
+        stare = {}
     zrodla = []
-    for nazwa, url in ZRODLA:
-        print("Pobieram:", nazwa)
+    for kraj, nazwa, url in ZRODLA:
+        print("Pobieram:", kraj, nazwa)
         dane = pobierz(url)
         if not dane:
             continue
         try:
-            z = czytaj(dane, od, do)
+            z = czytaj(dane, kraj, od, do)
             print("  kanalow:", len(z))
-            zrodla.append((nazwa, z))
-        except ET.ParseError as e:
+            zrodla.append((kraj, nazwa, z))
+        except Exception as e:
             print("  plik uszkodzony:", e)
 
-    wynik, pelne = [], 0
-    for nazwa, grupa, nn in KANALY:
+    wynik, nowe = [], {"DE": 0, "PL": 0}
+    for kraj, nazwa, grupa, nn in WSZYSTKIE:
         naj, naj_p, skad = [], 0, "-"
-        for zn, z in zrodla:
-            lista = next((z[klucz(n)] for n in nn if z.get(klucz(n))), [])
-            p = pokrycie(lista, teraz, teraz + 3 * 24 * 60)
-            if p > naj_p * 1.15:  # drugie zrodlo tylko, gdy wyraznie lepsze
-                naj, naj_p, skad = lista, p, zn
-        pelne += bool(naj)
-        print(f"{nazwa:18} {len(naj):4} audycji  {skad}")
-        wynik.append({"n": nazwa, "g": grupa, "p": naj})
+        for zk, zn, z in zrodla:
+            for n in nn if zk == kraj else []:
+                lista = z.get(klucz(n), [])
+                p = pokrycie(lista, teraz, teraz + 3 * 24 * 60)
+                if p > naj_p * 1.15:  # nastepna mozliwosc tylko, gdy wyraznie lepsza
+                    naj, naj_p, skad = lista, p, zn
+        if naj:
+            nowe[kraj] += 1
+        else:  # brak nowych danych - zostaje to, co bylo
+            naj = [p for p in stare.get(nazwa, []) if p[1] > od]
+            skad = "poprzednie dane" if naj else "BRAK"
+        print(f"{kraj} {nazwa:18} {len(naj):4} audycji  {skad}")
+        wynik.append({"n": nazwa, "g": grupa, "k": kraj, "p": naj})
 
-    if pelne < 10:
+    for kraj, ile in nowe.items():
+        if ile == 0:
+            print(f"::warning::{kraj}: zadne zrodlo nie dalo danych")
+    if sum(nowe.values()) < 10:
         print("::error::Za malo danych - zostaje stary program.json")
         sys.exit(1)
     with open(PLIK, "w", encoding="utf-8") as f:
         json.dump({"zapis": teraz, "kanaly": wynik}, f, ensure_ascii=False, separators=(",", ":"))
-    print("Gotowe:", pelne, "z", len(KANALY), "kanalow")
+    print("Gotowe:", nowe)
 
 
 if __name__ == "__main__":

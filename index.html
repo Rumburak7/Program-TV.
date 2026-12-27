@@ -76,7 +76,8 @@ h2{font-size:15px;color:var(--akc);margin:20px 4px 4px;font-weight:600}
 </head>
 <body>
 <header><div class="w">
- <div class="g"><h1>Program TV</h1><span class="aut">autor Adam Bryks 2026 · v1.02</span><span id="zegar"></span></div>
+ <div class="g"><h1>Program TV</h1><span class="aut">autor Adam Bryks 2026 · v1.03</span><span id="zegar"></span></div>
+ <div class="r" id="kraj" role="group" aria-label="Kraj"></div>
  <nav class="r" id="karty"></nav>
  <div class="r" id="dni"></div>
  <div class="r" id="pasek"></div>
@@ -90,11 +91,11 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const hm=m=>new Date(m*M).toLocaleTimeString("pl-PL",{hour:"2-digit",minute:"2-digit"});
 const KARTY=[["leci","Co leci"],["kanal","Jeden kanał"],["szukaj","Szukaj"],["aud","★ Audycje"],["kanaly","Kanały"]];
 const GODZ=["teraz","06:00","12:00","16:00","18:00","20:15","22:15","00:00"];
-const KOL={"Publiczne":"#3f7fe0","RTL":"#d9483b","ProSieben/SAT.1":"#8a5be0","Regionalne":"#2f9e62","Filmy i dokumenty":"#c9851f","Wiadomości":"#1f9fb5","Sport":"#7d9a1e","Dla dzieci":"#d6519a"};
+const KOL={"Publiczne":"#3f7fe0","RTL":"#d9483b","ProSieben/SAT.1":"#8a5be0","Regionalne":"#2f9e62","Filmy i dokumenty":"#c9851f","Wiadomości":"#1f9fb5","Sport":"#7d9a1e","Dla dzieci":"#d6519a","TVP":"#3f7fe0","Polsat":"#c9851f","TVN":"#1f9fb5","Inne polskie":"#8a5be0"};
 const kol=k=>`style="--c:${KOL[k.g]||"#5b7bb5"}"`;
 const BEZ=["tagesschau24"]; // kanaly, ktorych juz nie ma
 let dane=null, karta="leci", dzien=0, godz="teraz", kanal="", fraza="";
-let ust={kol:[],wyl:[],gw:[],aud:[],tylko:false};
+let ust={kol:[],wyl:[],gw:[],aud:[],tylko:false,kraj:"DE"};
 try{const u=JSON.parse(localStorage.getItem("program-tv")||"null");if(u&&Array.isArray(u.kol)&&Array.isArray(u.wyl))ust=Object.assign(ust,u)}catch(e){}
 const zapisz=()=>{try{localStorage.setItem("program-tv",JSON.stringify(ust))}catch(e){}};
 const teraz=()=>Date.now()/M;
@@ -117,13 +118,17 @@ const gwK=n=>{const o=ust.gw.includes(n),t=o?"Usuń z ulubionych":"Do ulubionych
 const lit=c=>!!c&&/[\p{L}\p{N}]/u.test(c);
 function pasuje(t,f){t=t.toLowerCase();f=f.toLowerCase();for(let i=t.indexOf(f);i>=0;i=t.indexOf(f,i+1))if(!lit(t[i-1])&&!lit(t[i+f.length]))return true;return false}
 const gwA=t=>{const o=ust.aud.some(f=>pasuje(t,f)),x=o?"Usuń z ulubionych audycji":"Dodaj do ulubionych audycji";return `<button class="g1 ${o?"on":""}" data-gwa="${esc(t)}" title="${x}" aria-label="${esc(t)}: ${x}">${o?"★":"☆"}</button>`};
-const maDane=d=>dane.kanaly.filter(k=>k.p.length&&k.p[k.p.length-1][1]>data(d,"12:00")).length>4;
+const maDane=d=>dane.kanaly.filter(k=>tenKraj(k)&&k.p.length&&k.p[k.p.length-1][1]>data(d,"12:00")).length>4;
 const wierszS=([p,n])=>`<div class="a s ${p[0]<=teraz()?"te":""}"><span class="t">${new Date(p[0]*M).toLocaleDateString("pl-PL",{weekday:"short",day:"numeric",month:"numeric"})}, ${hm(p[0])}–${hm(p[1])}</span><button class="nk" data-kanal="${esc(n)}">${esc(n)}</button><span><span class="ty">${esc(p[2])}</span>${gwA(p[2])}</span></div>`;
 function znajdz(test){const t=teraz(),w=[];for(const k of wlaczone())for(const p of k.p)if(p[1]>t&&test(p[2]))w.push([p,k.n]);return w.sort((x,y)=>x[0][0]-y[0][0])}
-const wlaczone=()=>wszystkie().filter(k=>!ust.wyl.includes(k.n));
+const KRAJE=[["DE","Niemieckie"],["PL","Polskie"],["wsz","Wszystkie"]];
+const tenKraj=k=>ust.kraj=="wsz"||(k.k||"DE")==ust.kraj;
+const widoczne=()=>wszystkie().filter(tenKraj);
+const wlaczone=()=>widoczne().filter(k=>!ust.wyl.includes(k.n));
 const guz=(akt,atr,txt)=>`<button ${atr} class="${akt?"on":""}" aria-pressed="${akt}">${txt}</button>`;
 
 function gora(){
+  $("kraj").innerHTML=KRAJE.map(([i,t])=>guz(ust.kraj==i,`data-kraj="${i}"`,t)).join("");
   $("karty").innerHTML=KARTY.map(([i,t])=>guz(karta==i,`data-karta="${i}"`,t)).join("");
   let d="",p="";
   if(karta=="leci"||karta=="kanal")
@@ -131,7 +136,7 @@ function gora(){
   if(karta=="leci")
     p=GODZ.map(g=>guz(godz==g,`data-godz="${g}"`,g=="teraz"?"Teraz":g)).join("")
      +`<input type="time" id="inna" aria-label="Inna godzina" title="Inna godzina" value="${godz=="teraz"?"":godz}">`
-     +(ust.gw.length?guz(ust.tylko,'data-tylko="1"',"★ Tylko ulubione"):"");
+     +(widoczne().some(jestGw)?guz(ust.tylko,'data-tylko="1"',"★ Tylko ulubione"):"");
   if(karta=="kanal")
     p=`<select id="wybor" aria-label="Kanał">${wlaczone().map(k=>`<option ${k.n==kanal?"selected":""}>${esc(k.n)}</option>`).join("")}</select>`;
   if(karta=="szukaj")
@@ -141,9 +146,10 @@ function gora(){
 function tresc(){
   if(!dane)return;
   const t=teraz();let h="";
+  if(!widoczne().length){$("tresc").innerHTML=`<p class="pu">Polskich kanałów jeszcze nie ma w pliku. Poczekaj, aż na GitHubie w „Actions” będzie zielony znaczek, i odśwież stronę za kilka minut.</p>`;return}
   if(karta=="leci"){
     const c=godz=="teraz"?t:data(dzien,godz);
-    for(const k of wlaczone().filter(k=>!ust.tylko||!ust.gw.length||jestGw(k))){
+    for(const k of wlaczone().filter(k=>!ust.tylko||!wlaczone().some(jestGw)||jestGw(k))){
       const i=k.p.findIndex(p=>p[1]>c),p=k.p[i],leci=p&&p[0]<=c;
       const po=i<0?[]:k.p.slice(leci?i+1:i,(leci?i+1:i)+2);
       h+=`<div class="k" ${kol(k)}><div class="nw">${gwK(k.n)}<button class="nk" data-kanal="${esc(k.n)}">${esc(k.n)}</button></div><div>`;
@@ -171,12 +177,12 @@ function tresc(){
     if(w.length>200)h+=`<p class="pu">Pokazuję pierwsze 200 z ${w.length}. Wpisz dokładniejszy tytuł.</p>`;
     h=h||`<p class="pu">${f.length>1?"Nic takiego nie leci w najbliższych dniach.":"Wpisz co najmniej 2 litery tytułu. Szukam na wszystkich włączonych kanałach, na kilka dni naprzód. Przyciskiem „★ Zapamiętaj” dodasz wpisane słowo do ulubionych audycji."}</p>`;
   }else{
-    const w=wszystkie(),ile=w.filter(jestGw).length;
+    const w=widoczne(),ile=w.filter(jestGw).length;
     h=`<p class="zo" style="margin:0 4px 10px">Kliknij ☆, a kanał przejdzie na górę. Kolejność zmienisz, przeciągając wiersz myszką, albo strzałkami.</p><div class="r" style="margin:0"><button data-ust="wl">Włącz wszystkie</button><button data-ust="wyl">Wyłącz wszystkie</button></div>`
      +w.map((k,i)=>{const g=i<ile,od=g?0:ile,dok=g?ile-1:w.length-1;
       return (i==0&&ile?"<h2>Moje ulubione</h2>":i==ile&&ile?"<h2>Pozostałe</h2>":"")
       +`<div class="u" draggable="true" data-w="${esc(k.n)}"><span class="uch" aria-hidden="true">⠿</span>${gwK(k.n)}<label><input type="checkbox" data-wl="${esc(k.n)}" ${ust.wyl.includes(k.n)?"":"checked"}><b>${esc(k.n)}</b><span class="kr" ${kol(k)}></span><span class="zo">${esc(k.g)}${k.p.length?"":" · brak programu"}</span></label>
-      <button data-ruch="-1" data-i="${i}" ${i>od?"":"disabled"} title="Wyżej" aria-label="${esc(k.n)} wyżej">↑</button><button data-ruch="1" data-i="${i}" ${i<dok?"":"disabled"} title="Niżej" aria-label="${esc(k.n)} niżej">↓</button></div>`}).join("");
+      <button data-ruch="${esc(w[i-1]?w[i-1].n:"")}" data-kto="${esc(k.n)}" ${i>od?"":"disabled"} title="Wyżej" aria-label="${esc(k.n)} wyżej">↑</button><button data-ruch="${esc(w[i+1]?w[i+1].n:"")}" data-kto="${esc(k.n)}" ${i<dok?"":"disabled"} title="Niżej" aria-label="${esc(k.n)} niżej">↓</button></div>`}).join("");
   }
   $("tresc").innerHTML=h;
 }
@@ -188,6 +194,7 @@ function rysuj(){
 document.addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b||!dane)return;const d=b.dataset;
   if(d.karta)karta=d.karta;
+  else if(d.kraj){ust.kraj=d.kraj;zapisz();if(dzien&&!maDane(dzien))dzien=0}
   else if(d.dzien){dzien=+d.dzien;if(karta=="leci"&&godz=="teraz"&&dzien)godz="20:15"}
   else if(d.godz){godz=d.godz;if(godz=="teraz")dzien=0}
   else if(d.kanal){kanal=d.kanal;karta="kanal";if(godz=="teraz")dzien=0;scrollTo(0,0)}
@@ -205,10 +212,10 @@ document.addEventListener("click",e=>{
   else if(d.zapf){const f=fraza.trim();if(f.length<2){$("szuk").focus();return}
     if(!ust.aud.some(x=>x.toLowerCase()==f.toLowerCase()))ust.aud.push(f);zapisz();karta="aud"}
   else if(d.tylko){ust.tylko=!ust.tylko;zapisz()}
-  else if(d.ust){ust.wyl=d.ust=="wl"?[]:dane.kanaly.map(k=>k.n);zapisz()}
+  else if(d.ust){const n=widoczne().map(k=>k.n);ust.wyl=ust.wyl.filter(x=>!n.includes(x)).concat(d.ust=="wl"?[]:n);zapisz()}
   else if(d.ruch){
-    const n=wszystkie().map(k=>k.n),i=+d.i,[x]=n.splice(i,1);
-    n.splice(i+ +d.ruch,0,x);ust.kol=n;zapisz();
+    const n=wszystkie().map(k=>k.n),a=n.indexOf(d.kto),b=n.indexOf(d.ruch);
+    [n[a],n[b]]=[n[b],n[a]];ust.kol=n;zapisz();
   }else return;
   rysuj();
   if(d.karta=="szukaj")$("szuk").focus();
@@ -231,7 +238,7 @@ document.addEventListener("dragend",()=>{ciag="";czysc();document.querySelectorA
 document.addEventListener("drop",e=>{
   const u=wiersz(e);if(!ciag||!u)return;e.preventDefault();const cel=u.dataset.w,x=ciag;ciag="";
   if(cel!=x){
-    const n=wszystkie().map(k=>k.n),wDol=n.indexOf(x)<n.indexOf(cel)&&n[n.length-1]==cel;
+    const n=wszystkie().map(k=>k.n),wDol=n.indexOf(x)<n.indexOf(cel)&&widoczne().pop().n==cel;
     n.splice(n.indexOf(x),1);n.splice(n.indexOf(cel)+(wDol?1:0),0,x);ust.kol=n;
     ust.gw=ust.gw.filter(y=>y!=x);if(ust.gw.includes(cel))ust.gw.push(x);   // nad ulubiony = tez ulubiony
     zapisz();
